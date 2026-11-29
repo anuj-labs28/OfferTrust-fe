@@ -162,7 +162,7 @@ export const TransparencyPage: React.FC = () => {
           <h2 className="text-base font-bold text-slate-900">Verified Compensation Benchmarks</h2>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-sm">
+          <table className="w-full min-w-[640px] text-left border-collapse text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500 font-semibold">
               <tr>
                 <th className="px-6 py-3">Organization</th>

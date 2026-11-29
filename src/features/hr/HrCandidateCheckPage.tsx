@@ -114,7 +114,7 @@ export const HrCandidateCheckPage: React.FC = () => {
                 <h2 className="text-base font-bold text-slate-900">Authorized Offer Breakdown</h2>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
+                <table className="w-full min-w-[580px] text-left text-sm">
                   <thead className="bg-slate-50 text-xs uppercase text-slate-500 font-semibold">
                     <tr>
                       <th className="px-6 py-3">Offer Code</th>
