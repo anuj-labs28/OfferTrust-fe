@@ -6,6 +6,14 @@ Transparent & Verified Recruitment Offer Portal.
 
 **Backend:** [OfferTrust-be](https://github.com/anuj-labs28/OfferTrust-be) (`dev` branch)
 
+### Live
+
+| | URL |
+| :--- | :--- |
+| **App** | http://3.90.226.9/ |
+| **Login** | http://3.90.226.9/login |
+| **API / Swagger** | http://3.90.226.9:8081/swagger-ui/index.html |
+
 ---
 
 ## Test User Accounts
