@@ -36,7 +36,6 @@ const DEMO_ACCOUNTS = [
     badge: 'bg-sky-50 text-sky-700 border-sky-200',
   },
 ];
-
 export const LoginPage: React.FC = () => {
   const { login } = useAuth();
   const toast = useToast();
@@ -84,7 +83,6 @@ export const LoginPage: React.FC = () => {
       setLoading(false);
     }
   };
-
   return (
     <div className="relative min-h-screen bg-gradient-to-br from-slate-50 via-indigo-50/40 to-emerald-50/30 dark:from-slate-950 dark:via-indigo-950/30 dark:to-slate-950 flex flex-col justify-center py-10 px-4 sm:px-6 lg:px-8 transition-colors">
       <div className="fixed top-4 right-4 z-30">
@@ -172,7 +170,6 @@ export const LoginPage: React.FC = () => {
             </Link>
           </p>
         </div>
-
         {/* Quick-Fill Demo Login Panel */}
         <div className="elevated-card p-5 bg-slate-900 text-white border-slate-800">
           <div className="flex items-center gap-2 mb-3">

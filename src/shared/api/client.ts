@@ -1,7 +1,11 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import type { ApiResponse, AuthResponse } from '@/shared/types/api';
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8081';
+// Empty string = same-origin (used on Vercel with /api proxy). Unset falls back to local API.
+const BASE_URL =
+  import.meta.env.VITE_API_BASE_URL === undefined
+    ? 'http://localhost:8081'
+    : import.meta.env.VITE_API_BASE_URL;
 
 const AUTH_STORAGE_KEY = 'offertrust_auth';
 
