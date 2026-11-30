@@ -131,8 +131,8 @@ export const PortalLayout: React.FC = () => {
   };
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-[#0d1b42] text-slate-200">
-      <div className="h-16 px-5 flex items-center justify-between border-b border-white/10">
+    <div className="flex flex-col h-full min-h-0 bg-[#0d1b42] text-slate-200">
+      <div className="h-16 px-5 shrink-0 flex items-center justify-between border-b border-white/10">
         <Link to="/" className="flex items-center">
           <OfferTrustLogo size="md" />
         </Link>
@@ -144,7 +144,7 @@ export const PortalLayout: React.FC = () => {
         </button>
       </div>
 
-      <div className="px-4 py-4 border-b border-white/10">
+      <div className="px-4 py-4 shrink-0 border-b border-white/10">
         <div className="p-3 rounded-xl bg-white/5 border border-white/10">
           <p className="text-xs font-semibold text-orange-400 uppercase tracking-wider">
             {user ? getRoleLabel(user.role) : ''}
@@ -154,7 +154,7 @@ export const PortalLayout: React.FC = () => {
         </div>
       </div>
 
-      <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+      <nav className="flex-1 min-h-0 px-3 py-4 space-y-1 overflow-y-auto">
         {navItems.map((item) => (
           <NavLink
             key={item.to}
@@ -196,7 +196,7 @@ export const PortalLayout: React.FC = () => {
         </div>
       </nav>
 
-      <div className="p-3 border-t border-slate-800/80">
+      <div className="p-3 shrink-0 border-t border-slate-800/80">
         <button
           onClick={handleLogout}
           className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-rose-300 hover:bg-rose-950/50 hover:text-rose-200 transition-colors"

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Briefcase,
@@ -9,6 +10,8 @@ import {
   MapPin,
   Calendar,
   CheckCircle2,
+  Copy,
+  Share2,
 } from 'lucide-react';
 import { offersApi, publicApi } from '@/shared/api/endpoints';
 import { useToast } from '@/shared/components/ToastContext';
@@ -29,6 +32,7 @@ export const CandidateOffersPage: React.FC = () => {
   const toast = useToast();
   const queryClient = useQueryClient();
 
+  const [activeTab, setActiveTab] = useState<'RECEIVED' | 'ACCEPTED' | 'UPLOADED' | 'DECLINED' | 'ALL'>('RECEIVED');
   const [uploadOpen, setUploadOpen] = useState(false);
   const [auditOfferId, setAuditOfferId] = useState<number | null>(null);
   const [statusOffer, setStatusOffer] = useState<OfferResponse | null>(null);
@@ -36,7 +40,9 @@ export const CandidateOffersPage: React.FC = () => {
   const [statusRemarks, setStatusRemarks] = useState('');
 
   // Upload form state
+  const [uploadMode, setUploadMode] = useState<'STANDARD' | 'EXTERNAL'>('STANDARD');
   const [orgId, setOrgId] = useState('');
+  const [externalCompanyName, setExternalCompanyName] = useState('');
   const [roleTitle, setRoleTitle] = useState('');
   const [ctcAmount, setCtcAmount] = useState('');
   const [fixedComponent, setFixedComponent] = useState('');
@@ -64,9 +70,33 @@ export const CandidateOffersPage: React.FC = () => {
     enabled: Boolean(auditOfferId),
   });
 
+  const todayStr = new Date().toISOString().split('T')[0];
+
   const uploadMutation = useMutation({
     mutationFn: async () => {
       if (!docFile) throw new Error('Offer document is required');
+      if (!orgId) throw new Error('Please select a target verified organization');
+      if (uploadMode === 'EXTERNAL') {
+        if (!externalCompanyName.trim()) {
+          throw new Error('Please enter the issuing company name');
+        }
+        return offersApi.uploadCandidateOffer(
+          {
+            organizationId: Number(orgId),
+            externalCompanyName: externalCompanyName.trim(),
+          },
+          docFile
+        );
+      }
+      if (joiningDate && joiningDate < todayStr) {
+        throw new Error('Joining date cannot be in the past');
+      }
+      if (expiryDate && expiryDate < todayStr) {
+        throw new Error('Offer expiry date cannot be in the past');
+      }
+      if (joiningDate && expiryDate && expiryDate < joiningDate) {
+        throw new Error('Offer expiry date cannot be earlier than the joining date');
+      }
       return offersApi.uploadCandidateOffer(
         {
           organizationId: Number(orgId),
@@ -83,9 +113,15 @@ export const CandidateOffersPage: React.FC = () => {
       );
     },
     onSuccess: () => {
-      toast.success('Offer uploaded', 'Submitted for verification by HR/Admin.');
+      toast.success(
+        'Offer uploaded',
+        uploadMode === 'EXTERNAL'
+          ? 'PDF & company info sent to the target HR team for manual verification.'
+          : 'Submitted for verification by HR/Admin.'
+      );
       setUploadOpen(false);
       setDocFile(null);
+      setExternalCompanyName('');
       queryClient.invalidateQueries({ queryKey: ['my-offers'] });
     },
     onError: (err) => toast.error('Offer upload failed', extractApiError(err)),
@@ -95,7 +131,7 @@ export const CandidateOffersPage: React.FC = () => {
     mutationFn: async () => {
       if (!statusOffer) return;
       return offersApi.updateStatus(statusOffer.id, {
-        offerStatus: newStatus,
+        offerStatus: newStatus === 'DECLINED' ? 'DECLINED' : 'ACCEPTED',
         remarks: statusRemarks.trim() || undefined,
       });
     },
@@ -108,46 +144,123 @@ export const CandidateOffersPage: React.FC = () => {
     onError: (err) => toast.error('Status update failed', extractApiError(err)),
   });
 
+  const receivedOffers = offers.filter((o) => !o.candidateSubmitted && o.offerStatus === 'OFFERED');
+  const acceptedOffers = offers.filter(
+    (o) => o.offerStatus === 'ACCEPTED' || o.offerStatus === 'JOINED'
+  );
+  const uploadedOffers = offers.filter((o) => o.candidateSubmitted);
+  const declinedOffers = offers.filter(
+    (o) => o.offerStatus === 'DECLINED' || o.offerStatus === 'WITHDRAWN'
+  );
+  const displayedOffers =
+    activeTab === 'RECEIVED'
+      ? receivedOffers
+      : activeTab === 'ACCEPTED'
+        ? acceptedOffers
+        : activeTab === 'UPLOADED'
+          ? uploadedOffers
+          : activeTab === 'DECLINED'
+            ? declinedOffers
+            : offers;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900">My Recruitment Offers</h1>
           <p className="text-sm text-slate-600 mt-1">
-            Track verified offers, upload external offer letters, and manage acceptance status.
+            Manage incoming HR offers, accepted offers, and your self-uploaded offer letters separately.
           </p>
         </div>
-        <button
-          onClick={() => setUploadOpen(true)}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm"
-        >
-          <Upload className="w-4 h-4" />
-          Upload Offer Letter
-        </button>
+        {(activeTab === 'UPLOADED' || activeTab === 'ALL') && (
+          <button
+            onClick={() => setUploadOpen(true)}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold shadow-sm transition-colors"
+          >
+            <Upload className="w-4 h-4" />
+            Upload Offer Letter
+          </button>
+        )}
       </div>
+
+      {!isLoading && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
+          {(
+            [
+              { id: 'RECEIVED', label: 'Received Offers', count: receivedOffers.length },
+              { id: 'ACCEPTED', label: 'Accepted Offers', count: acceptedOffers.length },
+              { id: 'UPLOADED', label: 'Uploaded Offers', count: uploadedOffers.length },
+              { id: 'DECLINED', label: 'Declined History', count: declinedOffers.length },
+              { id: 'ALL', label: 'All Offers', count: offers.length },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-colors ${
+                activeTab === tab.id
+                  ? 'bg-orange-600 text-white shadow-sm'
+                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <span>{tab.label}</span>
+              <span
+                className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold ${
+                  activeTab === tab.id ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                }`}
+              >
+                {tab.count}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {isLoading ? (
         <div className="space-y-3">
           <Skeleton className="h-32" />
           <Skeleton className="h-32" />
         </div>
-      ) : offers.length === 0 ? (
+      ) : displayedOffers.length === 0 ? (
         <EmptyState
           icon={<Briefcase className="w-6 h-6" />}
-          title="No offers yet"
-          description="Official offers issued by verified companies or offers you upload will appear here."
+          title={
+            offers.length === 0
+              ? 'No offers yet'
+              : activeTab === 'RECEIVED'
+                ? 'No new received offers'
+                : activeTab === 'ACCEPTED'
+                  ? 'No accepted offers yet'
+                  : activeTab === 'UPLOADED'
+                    ? 'No uploaded offers yet'
+                    : 'No declined offers in history'
+          }
+          description={
+            offers.length === 0
+              ? 'Official offers issued by verified companies or offers you upload will appear here.'
+              : activeTab === 'RECEIVED'
+                ? 'Incoming offers from HR recruiters awaiting your decision will appear here.'
+                : activeTab === 'ACCEPTED'
+                  ? 'Offers you accept will be stored here.'
+                  : activeTab === 'UPLOADED'
+                    ? 'External offer letters you upload for verification are stored here.'
+                    : 'Offers you declined or that were withdrawn are archived here.'
+          }
           action={
-            <button
-              onClick={() => setUploadOpen(true)}
-              className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold"
-            >
-              Upload Your First Offer
-            </button>
+            activeTab === 'UPLOADED' || activeTab === 'ALL' ? (
+              <button
+                onClick={() => setUploadOpen(true)}
+                className="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold transition-colors"
+              >
+                Upload Offer Letter
+              </button>
+            ) : undefined
           }
         />
       ) : (
         <div className="grid grid-cols-1 gap-4">
-          {offers.map((offer) => (
+          {displayedOffers.map((offer) => (
             <Card key={offer.id} className="space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
@@ -155,6 +268,20 @@ export const CandidateOffersPage: React.FC = () => {
                     <span className="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800">
                       {offer.offerCode}
                     </span>
+                    <span
+                      className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
+                        offer.candidateSubmitted
+                          ? 'bg-amber-50 text-amber-800 border-amber-200'
+                          : 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                      }`}
+                    >
+                      {offer.candidateSubmitted ? 'Uploaded by You' : 'Issued by HR'}
+                    </span>
+                    {offer.externalCompanyName && (
+                      <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                        From: {offer.externalCompanyName}
+                      </span>
+                    )}
                     <StatusBadge status={offer.verificationStatus} />
                     <StatusBadge status={offer.offerStatus} />
                     {(offer.duplicateFlagged || offer.suspiciousFlagged) && (
@@ -194,7 +321,26 @@ export const CandidateOffersPage: React.FC = () => {
                 <p className="text-xs text-slate-500">
                   {offer.verificationRemarks || 'Awaiting verification'}
                 </p>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(offer.offerCode);
+                      toast.success(
+                        'Offer Code Copied',
+                        `Share ${offer.offerCode} or grant company consent in Profile & Privacy.`
+                      );
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700"
+                  >
+                    <Copy className="w-3.5 h-3.5" /> Copy Code
+                  </button>
+                  <Link
+                    to="/candidate/profile"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-orange-200 bg-orange-50 hover:bg-orange-100 text-xs font-semibold text-orange-700"
+                  >
+                    <Share2 className="w-3.5 h-3.5" /> Share with Company
+                  </Link>
                   <button
                     onClick={() => setAuditOfferId(offer.id)}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700"
@@ -222,8 +368,33 @@ export const CandidateOffersPage: React.FC = () => {
         open={uploadOpen}
         onClose={() => setUploadOpen(false)}
         title="Upload Offer Letter for Verification"
-        subtitle="Provide offer details and attach the official PDF/PNG/JPG offer letter"
+        subtitle="Choose standard detailed upload or quick external company PDF submission"
       >
+        <div className="grid grid-cols-2 gap-2 mb-4">
+          <button
+            type="button"
+            onClick={() => setUploadMode('STANDARD')}
+            className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-colors ${
+              uploadMode === 'STANDARD'
+                ? 'bg-orange-600 text-white border-orange-600'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            Standard Offer Details
+          </button>
+          <button
+            type="button"
+            onClick={() => setUploadMode('EXTERNAL')}
+            className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-colors ${
+              uploadMode === 'EXTERNAL'
+                ? 'bg-orange-600 text-white border-orange-600'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            External Company + PDF
+          </button>
+        </div>
+
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -233,7 +404,9 @@ export const CandidateOffersPage: React.FC = () => {
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Organization *</label>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                {uploadMode === 'EXTERNAL' ? 'Share With Company (HR Review) *' : 'Organization *'}
+              </label>
               <select
                 required
                 value={orgId}
@@ -243,21 +416,38 @@ export const CandidateOffersPage: React.FC = () => {
                 <option value="">Select company...</option>
                 {verifiedOrgs.map((o) => (
                   <option key={o.id} value={o.id}>
-                    {o.name}
+                    {o.name} ({o.domain})
                   </option>
                 ))}
               </select>
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Role Title *</label>
-              <input
-                required
-                value={roleTitle}
-                onChange={(e) => setRoleTitle(e.target.value)}
-                placeholder="Software Engineer I"
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
-              />
-            </div>
+            {uploadMode === 'EXTERNAL' ? (
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Issuing Company Name *
+                </label>
+                <input
+                  required
+                  value={externalCompanyName}
+                  onChange={(e) => setExternalCompanyName(e.target.value)}
+                  placeholder="e.g. Google India / Startup XYZ"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+                />
+              </div>
+            ) : (
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Role Title *</label>
+                <input
+                  required
+                  value={roleTitle}
+                  onChange={(e) => setRoleTitle(e.target.value)}
+                  placeholder="Software Engineer I"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+                />
+              </div>
+            )}
+            {uploadMode === 'STANDARD' && (
+              <>
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">Total CTC *</label>
               <input
@@ -320,6 +510,7 @@ export const CandidateOffersPage: React.FC = () => {
               <input
                 type="date"
                 required
+                min={todayStr}
                 value={joiningDate}
                 onChange={(e) => setJoiningDate(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
@@ -330,12 +521,15 @@ export const CandidateOffersPage: React.FC = () => {
               <input
                 type="date"
                 required
+                min={joiningDate || todayStr}
                 value={expiryDate}
                 onChange={(e) => setExpiryDate(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
               />
             </div>
-            <div>
+              </>
+            )}
+            <div className={uploadMode === 'EXTERNAL' ? 'sm:col-span-2' : ''}>
               <label className="block text-xs font-semibold text-slate-600 mb-1">
                 Offer Letter (PDF/PNG/JPG) *
               </label>
@@ -348,6 +542,11 @@ export const CandidateOffersPage: React.FC = () => {
               />
             </div>
           </div>
+          {uploadMode === 'EXTERNAL' && (
+            <p className="text-[11px] text-slate-500">
+              OfferTrust will extract text &amp; company contact info from your PDF automatically so the target company&apos;s HR can contact and verify it manually.
+            </p>
+          )}
 
           <div className="flex justify-end gap-2 pt-2">
             <button
@@ -384,17 +583,14 @@ export const CandidateOffersPage: React.FC = () => {
           className="space-y-4"
         >
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">Offer Status</label>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Decision</label>
             <select
-              value={newStatus}
+              value={newStatus === 'DECLINED' ? 'DECLINED' : 'ACCEPTED'}
               onChange={(e) => setNewStatus(e.target.value as OfferStatus)}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"
             >
-              <option value="OFFERED">OFFERED</option>
-              <option value="ACCEPTED">ACCEPTED</option>
-              <option value="DECLINED">DECLINED</option>
-              <option value="WITHDRAWN">WITHDRAWN</option>
-              <option value="JOINED">JOINED</option>
+              <option value="ACCEPTED">ACCEPT OFFER</option>
+              <option value="DECLINED">DECLINE OFFER</option>
             </select>
           </div>
           <div>

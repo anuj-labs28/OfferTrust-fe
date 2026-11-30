@@ -161,6 +161,8 @@ export interface OfferResponse {
   offerStatus: OfferStatus;
   verificationStatus: VerificationStatus;
   candidateSubmitted: boolean;
+  externalCompanyName?: string;
+  ocrExtractedText?: string;
   duplicateFlagged: boolean;
   suspiciousFlagged: boolean;
   fraudRiskScore: number;

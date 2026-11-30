@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, ShieldCheck, History, AlertTriangle, Briefcase, Building2 } from 'lucide-react';
+import { Plus, ShieldCheck, History, AlertTriangle, Briefcase, FileText } from 'lucide-react';
 import { offersApi, organizationsApi } from '@/shared/api/endpoints';
+import { useAuth } from '@/features/auth/AuthContext';
 import { useToast } from '@/shared/components/ToastContext';
 import { extractApiError } from '@/shared/api/client';
 import {
@@ -17,6 +18,8 @@ import {
 import type { OfferResponse, VerificationStatus } from '@/shared/types/api';
 
 export const HrOffersPage: React.FC = () => {
+  const { user } = useAuth();
+  const isHr = user?.role === 'HR';
   const toast = useToast();
   const queryClient = useQueryClient();
 
@@ -34,6 +37,7 @@ export const HrOffersPage: React.FC = () => {
   const [verifyStatus, setVerifyStatus] = useState<VerificationStatus>('VERIFIED');
   const [verifyRemarks, setVerifyRemarks] = useState('');
   const [auditOfferId, setAuditOfferId] = useState<number | null>(null);
+  const [ocrOffer, setOcrOffer] = useState<OfferResponse | null>(null);
 
   // Issue form
   const [candidateEmail, setCandidateEmail] = useState('');
@@ -81,9 +85,20 @@ export const HrOffersPage: React.FC = () => {
     onError: (err) => toast.error('Organization registration failed', extractApiError(err)),
   });
 
+  const todayStr = new Date().toISOString().split('T')[0];
+
   const issueMutation = useMutation({
-    mutationFn: () =>
-      offersApi.issueOffer(
+    mutationFn: () => {
+      if (joiningDate && joiningDate < todayStr) {
+        throw new Error('Joining date cannot be in the past');
+      }
+      if (expiryDate && expiryDate < todayStr) {
+        throw new Error('Offer expiry date cannot be in the past');
+      }
+      if (joiningDate && expiryDate && expiryDate < joiningDate) {
+        throw new Error('Offer expiry date cannot be earlier than the joining date');
+      }
+      return offersApi.issueOffer(
         {
           candidateEmail: candidateEmail.trim(),
           roleTitle: roleTitle.trim(),
@@ -96,7 +111,8 @@ export const HrOffersPage: React.FC = () => {
           expiryDate,
         },
         docFile
-      ),
+      );
+    },
     onSuccess: (created) => {
       toast.success('Official Offer Issued', `Code: ${created.offerCode}`);
       setIssueOpen(false);
@@ -125,25 +141,25 @@ export const HrOffersPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-900">Organization Offers</h1>
+          <h1 className="text-2xl font-extrabold text-slate-900">
+            {isHr ? 'My Issued Offers' : 'Company Offers'}
+          </h1>
           <p className="text-sm text-slate-600 mt-1">
-            Issue official verified offers and review candidate-uploaded offer letters.
+            {isHr
+              ? 'Issue official verified offers and review candidate-uploaded offer letters.'
+              : "Monitor offers issued by your company's HRs and review candidate-uploaded offer letters."}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            onClick={() => setOrgOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold shadow-sm"
-          >
-            <Building2 className="w-4 h-4 text-indigo-600" /> Register Company
-          </button>
-          <button
-            onClick={() => setIssueOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm"
-          >
-            <Plus className="w-4 h-4" /> Issue Official Offer
-          </button>
-        </div>
+        {isHr && (
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              onClick={() => setIssueOpen(true)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold shadow-sm transition-colors"
+            >
+              <Plus className="w-4 h-4" /> Issue Official Offer
+            </button>
+          </div>
+        )}
       </div>
 
       {isLoading ? (
@@ -177,6 +193,16 @@ export const HrOffersPage: React.FC = () => {
                     </span>
                     <StatusBadge status={offer.verificationStatus} />
                     <StatusBadge status={offer.offerStatus} />
+                    {offer.candidateSubmitted && (
+                      <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                        Candidate Submitted
+                      </span>
+                    )}
+                    {offer.externalCompanyName && (
+                      <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                        External: {offer.externalCompanyName}
+                      </span>
+                    )}
                     {(offer.duplicateFlagged || offer.suspiciousFlagged) && (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold">
                         <AlertTriangle className="w-3 h-3" /> Risk {offer.fraudRiskScore}
@@ -205,7 +231,15 @@ export const HrOffersPage: React.FC = () => {
                 <p className="text-xs text-slate-500">
                   {offer.verificationRemarks || (offer.candidateSubmitted ? 'Candidate submitted' : 'HR issued')}
                 </p>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {offer.candidateSubmitted && offer.ocrExtractedText && (
+                    <button
+                      onClick={() => setOcrOffer(offer)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-orange-200 bg-orange-50 hover:bg-orange-100 text-xs font-semibold text-orange-700"
+                    >
+                      <FileText className="w-3.5 h-3.5" /> PDF / OCR Info
+                    </button>
+                  )}
                   <button
                     onClick={() => setAuditOfferId(offer.id)}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700"
@@ -324,6 +358,7 @@ export const HrOffersPage: React.FC = () => {
               <input
                 type="date"
                 required
+                min={todayStr}
                 value={joiningDate}
                 onChange={(e) => setJoiningDate(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
@@ -334,6 +369,7 @@ export const HrOffersPage: React.FC = () => {
               <input
                 type="date"
                 required
+                min={joiningDate || todayStr}
                 value={expiryDate}
                 onChange={(e) => setExpiryDate(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
@@ -535,6 +571,32 @@ export const HrOffersPage: React.FC = () => {
             </div>
           ))}
         </div>
+      </Modal>
+
+      {/* Extracted PDF / OCR Info Modal */}
+      <Modal
+        open={Boolean(ocrOffer)}
+        onClose={() => setOcrOffer(null)}
+        title="Extracted Offer Letter Details (OCR)"
+        subtitle={
+          ocrOffer
+            ? `${ocrOffer.offerCode} · ${ocrOffer.externalCompanyName || ocrOffer.organizationName}`
+            : ''
+        }
+        maxWidth="max-w-2xl"
+      >
+        {ocrOffer && (
+          <div className="space-y-3 text-xs">
+            {ocrOffer.externalCompanyName && (
+              <div className="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-900">
+                <strong>Issuing Company:</strong> {ocrOffer.externalCompanyName} — Use the extracted contact details below to validate with the issuing HR before verifying.
+              </div>
+            )}
+            <pre className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 whitespace-pre-wrap font-mono text-[11px] max-h-80 overflow-y-auto">
+              {ocrOffer.ocrExtractedText || 'No text extracted from document.'}
+            </pre>
+          </div>
+        )}
       </Modal>
     </div>
   );

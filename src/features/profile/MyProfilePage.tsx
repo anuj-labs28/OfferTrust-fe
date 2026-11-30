@@ -3,6 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   Building2,
+  Eye,
+  FileText,
+  FileUp,
   GraduationCap,
   Pencil,
   RefreshCw,
@@ -11,11 +14,13 @@ import {
   UserCircle2,
   X,
 } from 'lucide-react';
-import { authApi } from '@/shared/api/endpoints';
+import { authApi, verificationApi } from '@/shared/api/endpoints';
 import { useAuth, getRoleLabel } from '@/features/auth/AuthContext';
 import { useToast } from '@/shared/components/ToastContext';
 import { extractApiError } from '@/shared/api/client';
-import { Card, Skeleton, StatusBadge } from '@/shared/components/ui';
+import { Card, Modal, Skeleton, StatusBadge } from '@/shared/components/ui';
+import { OcrDocumentDrawer } from '@/features/verification/OcrDocumentDrawer';
+import type { DocumentType, VerificationDocumentResponse } from '@/shared/types/api';
 
 export const MyProfilePage: React.FC = () => {
   const { updateUserFullName } = useAuth();
@@ -43,6 +48,38 @@ export const MyProfilePage: React.FC = () => {
   const [collegeName, setCollegeName] = useState('');
   const [officialCollegeEmail, setOfficialCollegeEmail] = useState('');
   const [employeeId, setEmployeeId] = useState('');
+
+  const [uploadType, setUploadType] = useState<DocumentType | null>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [inspectDoc, setInspectDoc] = useState<VerificationDocumentResponse | null>(null);
+
+  const hasKycChecklist = Boolean(profile && profile.role !== 'PLATFORM_ADMIN');
+  const { data: checklist = [] } = useQuery({
+    queryKey: ['my-checklist'],
+    queryFn: verificationApi.getMyChecklist,
+    enabled: hasKycChecklist,
+  });
+  const { data: myDocs = [] } = useQuery({
+    queryKey: ['my-documents'],
+    queryFn: verificationApi.getMyDocuments,
+    enabled: hasKycChecklist,
+  });
+  const docById = new Map(myDocs.map((d) => [d.id, d]));
+
+  const uploadDocMutation = useMutation({
+    mutationFn: async () => {
+      if (!uploadType || !selectedFile) throw new Error('Select a document file');
+      return verificationApi.uploadDocument(uploadType, selectedFile);
+    },
+    onSuccess: () => {
+      toast.success('Document uploaded', 'Your KYC document has been updated for review.');
+      setUploadType(null);
+      setSelectedFile(null);
+      queryClient.invalidateQueries({ queryKey: ['my-checklist'] });
+      queryClient.invalidateQueries({ queryKey: ['my-documents'] });
+    },
+    onError: (err) => toast.error('Upload failed', extractApiError(err)),
+  });
 
   useEffect(() => {
     if (!profile) return;
@@ -288,6 +325,41 @@ export const MyProfilePage: React.FC = () => {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {profile.organizationName && (
+                  <>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">Company Name</label>
+                      <input
+                        type="text"
+                        disabled
+                        value={profile.organizationName}
+                        className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-500 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">Official Domain</label>
+                      <input
+                        type="text"
+                        disabled
+                        value={profile.organizationDomain || ''}
+                        className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-500 text-sm"
+                      />
+                    </div>
+                    {profile.organizationRegistrationNumber && (
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">
+                          CIN / Registration No.
+                        </label>
+                        <input
+                          type="text"
+                          disabled
+                          value={profile.organizationRegistrationNumber}
+                          className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-500 text-sm"
+                        />
+                      </div>
+                    )}
+                  </>
+                )}
                 <div>
                   <label htmlFor="profile-designation" className="block text-xs font-semibold text-slate-600 mb-1">
                     Designation
@@ -428,6 +500,127 @@ export const MyProfilePage: React.FC = () => {
           </fieldset>
         </form>
       </Card>
+
+      {/* KYC Documents Section */}
+      {hasKycChecklist && (
+        <Card className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+              <FileText className="w-4 h-4 text-orange-600" />
+              KYC Documents &amp; Verification
+            </div>
+            <span className="text-xs text-slate-500">
+              {isEditing
+                ? 'Click Upload / Update on any document to submit a new version.'
+                : 'Click Edit Profile above to upload or update your KYC documents.'}
+            </span>
+          </div>
+
+          {checklist.length === 0 ? (
+            <p className="text-xs text-slate-500">No KYC document checklist items found.</p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {checklist.map((item) => {
+                const doc = item.currentDocumentId ? docById.get(item.currentDocumentId) : undefined;
+                return (
+                  <div
+                    key={item.documentType}
+                    className="p-3.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-900/50 flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
+                        {item.displayName}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                        <StatusBadge status={item.currentStatus} />
+                        <span className="text-[10px] font-semibold text-slate-500">
+                          {item.required ? 'Required' : 'Optional'}
+                          {item.currentVersion > 0 ? ` · v${item.currentVersion}` : ''}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {doc && (
+                        <button
+                          type="button"
+                          onClick={() => setInspectDoc(doc)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700"
+                        >
+                          <Eye className="w-3 h-3" /> OCR
+                        </button>
+                      )}
+                      {isEditing && (
+                        <button
+                          type="button"
+                          onClick={() => setUploadType(item.documentType)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-[11px] font-semibold"
+                        >
+                          <FileUp className="w-3 h-3" />
+                          {doc ? 'Update' : 'Upload'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </Card>
+      )}
+
+      {/* Upload KYC Document Modal */}
+      <Modal
+        open={Boolean(uploadType)}
+        onClose={() => {
+          setUploadType(null);
+          setSelectedFile(null);
+        }}
+        title="Upload KYC Document"
+        subtitle={uploadType ? uploadType.replace(/_/g, ' ') : ''}
+        maxWidth="max-w-md"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            uploadDocMutation.mutate();
+          }}
+          className="space-y-4"
+        >
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">
+              Document File (PDF / PNG / JPG) *
+            </label>
+            <input
+              type="file"
+              required
+              accept=".pdf,.png,.jpg,.jpeg"
+              onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+              className="w-full text-xs text-slate-600"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setUploadType(null);
+                setSelectedFile(null);
+              }}
+              className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={uploadDocMutation.isPending}
+              className="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold"
+            >
+              {uploadDocMutation.isPending ? 'Uploading...' : 'Upload Document'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <OcrDocumentDrawer document={inspectDoc} onClose={() => setInspectDoc(null)} />
     </div>
   );
 };

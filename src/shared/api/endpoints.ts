@@ -127,14 +127,15 @@ export const offersApi = {
   uploadCandidateOffer: async (
     offer: {
       organizationId: number;
-      roleTitle: string;
-      ctcAmount: number;
-      fixedComponent: number;
-      variableComponent: number;
-      currency: string;
-      workLocation: string;
-      joiningDate: string;
-      expiryDate: string;
+      externalCompanyName?: string;
+      roleTitle?: string;
+      ctcAmount?: number;
+      fixedComponent?: number;
+      variableComponent?: number;
+      currency?: string;
+      workLocation?: string;
+      joiningDate?: string;
+      expiryDate?: string;
     },
     document: File
   ) => {
