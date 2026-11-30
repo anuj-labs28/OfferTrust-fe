@@ -12,7 +12,8 @@ export const OrganizationsManagePage: React.FC = () => {
   const { user } = useAuth();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const isAdmin = user?.role === 'PLATFORM_ADMIN';
+  const canVerifyOrg =
+    user?.role === 'PLATFORM_ADMIN' || user?.role === 'PLACEMENT_COORDINATOR';
   const canCreateOrg =
     user?.role === 'PLATFORM_ADMIN' || user?.role === 'HR' || user?.role === 'COMPANY_ADMIN';
 
@@ -113,7 +114,7 @@ export const OrganizationsManagePage: React.FC = () => {
                 {org.registeredAddress && <p>Address: {org.registeredAddress}</p>}
               </div>
 
-              {isAdmin && (
+              {canVerifyOrg && (
                 <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2">
                   <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1 mr-1">
                     <ShieldCheck className="w-3.5 h-3.5 text-indigo-600" /> Set Status:

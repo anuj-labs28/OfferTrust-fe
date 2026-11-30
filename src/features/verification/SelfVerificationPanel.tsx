@@ -79,6 +79,12 @@ export const SelfVerificationPanel: React.FC = () => {
         </button>
       </div>
 
+      {user?.role === 'COMPANY_ADMIN' && (
+        <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+          <strong>Company KYC Review:</strong> Upload your required company &amp; identity documents below. Once verified by a Placement Coordinator or Platform Admin, your organization status becomes <strong>VERIFIED</strong> and you can authorize HRs and issue official offers.
+        </div>
+      )}
+
       {loadingChecklist ? (
         <div className="space-y-3">
           <Skeleton className="h-20" />

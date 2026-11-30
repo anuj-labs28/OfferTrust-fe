@@ -34,7 +34,10 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const showToast = useCallback(
     (type: ToastType, title: string, description?: string) => {
-      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const id =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `${Date.now()}-${performance.now()}`;
       setToasts((prev) => [...prev, { id, type, title, description }]);
       setTimeout(() => removeToast(id), 4500);
     },
@@ -71,7 +74,10 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   return (
     <ToastContext.Provider value={value}>
       {rateLimitBanner && (
-        <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[100] max-w-lg w-[92%] bg-amber-50 border border-amber-300 text-amber-950 rounded-xl shadow-lg px-4 py-3 flex items-center gap-3">
+        <div
+          role="alert"
+          className="fixed top-3 left-1/2 -translate-x-1/2 z-[100] max-w-lg w-[92%] bg-amber-50 border border-amber-300 text-amber-950 rounded-xl shadow-lg px-4 py-3 flex items-center gap-3"
+        >
           <Clock className="w-5 h-5 text-amber-600 shrink-0 animate-pulse" />
           <div className="flex-1 text-sm">
             <p className="font-semibold">Rate Limit Active (429 Too Many Requests)</p>
@@ -91,7 +97,12 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       {children}
 
-      <div className="fixed bottom-4 right-4 z-[90] flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-4 sm:px-0">
+      <div
+        role="region"
+        aria-live="polite"
+        aria-label="Toast notifications"
+        className="fixed bottom-4 right-4 z-[90] flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-4 sm:px-0"
+      >
         {toasts.map((toast) => {
           const styles: Record<ToastType, { bg: string; icon: React.ReactNode }> = {
             success: {

@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
-  AreaChart,
-  Area,
+  LineChart,
+  Line,
   PieChart,
   Pie,
   Cell,
@@ -147,19 +147,13 @@ export const AnalyticsDashboardPage: React.FC = () => {
             {statusChartData.length === 0 ? (
               <p className="text-sm text-slate-500">No offer status distribution available yet.</p>
             ) : (
-              <div className="h-72 w-full">
+              <div className="h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   {chartMode === 'curve' ? (
-                    <AreaChart
+                    <LineChart
                       data={statusChartData}
                       margin={{ top: 12, right: 20, left: -10, bottom: 5 }}
                     >
-                      <defs>
-                        <linearGradient id="offerStatusFill" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#6366f1" stopOpacity={0.35} />
-                          <stop offset="95%" stopColor="#6366f1" stopOpacity={0.0} />
-                        </linearGradient>
-                      </defs>
                       <CartesianGrid
                         vertical={false}
                         strokeDasharray="4 4"
@@ -185,17 +179,15 @@ export const AnalyticsDashboardPage: React.FC = () => {
                           color: isDark ? '#f8fafc' : '#0f172a',
                         }}
                       />
-                      <Area
+                      <Line
                         type="monotone"
                         dataKey="count"
                         stroke={isDark ? '#818cf8' : '#4f46e5'}
-                        strokeWidth={3}
-                        fillOpacity={1}
-                        fill="url(#offerStatusFill)"
-                        dot={{ r: 5, fill: isDark ? '#818cf8' : '#4f46e5', strokeWidth: 2, stroke: isDark ? '#0f172a' : '#ffffff' }}
-                        activeDot={{ r: 7 }}
+                        strokeWidth={1.75}
+                        dot={{ r: 3.5, fill: isDark ? '#818cf8' : '#4f46e5', strokeWidth: 1.5, stroke: isDark ? '#0f172a' : '#ffffff' }}
+                        activeDot={{ r: 5 }}
                       />
-                    </AreaChart>
+                    </LineChart>
                   ) : (
                     <PieChart>
                       <Pie

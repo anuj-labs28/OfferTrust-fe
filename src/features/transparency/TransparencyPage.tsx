@@ -1,8 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
-  BarChart,
-  Bar,
+  LineChart,
+  Line,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -117,9 +117,9 @@ export const TransparencyPage: React.FC = () => {
             description="Try clearing your search filter or check back once more verified offers are published."
           />
         ) : (
-          <div className="h-80 w-full">
+          <div className="h-64 sm:h-72 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData} margin={{ top: 10, right: 20, left: 10, bottom: 20 }}>
+              <LineChart data={chartData} margin={{ top: 12, right: 20, left: 10, bottom: 20 }}>
                 <CartesianGrid
                   vertical={false}
                   strokeDasharray="4 4"
@@ -137,7 +137,6 @@ export const TransparencyPage: React.FC = () => {
                   tick={{ fontSize: 11, fill: isDark ? '#94a3b8' : '#64748b' }}
                 />
                 <Tooltip
-                  cursor={{ fill: isDark ? 'rgba(99, 102, 241, 0.08)' : 'rgba(99, 102, 241, 0.06)' }}
                   formatter={(value: number) => formatCurrency(value, 'INR')}
                   contentStyle={{
                     borderRadius: '12px',
@@ -147,10 +146,31 @@ export const TransparencyPage: React.FC = () => {
                   }}
                 />
                 <Legend />
-                <Bar dataKey="Min" fill={isDark ? '#64748b' : '#94a3b8'} radius={[6, 6, 0, 0]} />
-                <Bar dataKey="Avg" fill={isDark ? '#818cf8' : '#4f46e5'} radius={[6, 6, 0, 0]} />
-                <Bar dataKey="Max" fill={isDark ? '#34d399' : '#10b981'} radius={[6, 6, 0, 0]} />
-              </BarChart>
+                <Line
+                  type="monotone"
+                  dataKey="Min"
+                  stroke={isDark ? '#64748b' : '#94a3b8'}
+                  strokeWidth={1.75}
+                  dot={{ r: 3 }}
+                  activeDot={{ r: 5 }}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="Avg"
+                  stroke={isDark ? '#818cf8' : '#4f46e5'}
+                  strokeWidth={2}
+                  dot={{ r: 3 }}
+                  activeDot={{ r: 5 }}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="Max"
+                  stroke={isDark ? '#34d399' : '#10b981'}
+                  strokeWidth={2}
+                  dot={{ r: 3 }}
+                  activeDot={{ r: 5 }}
+                />
+              </LineChart>
             </ResponsiveContainer>
           </div>
         )}
@@ -165,12 +185,12 @@ export const TransparencyPage: React.FC = () => {
           <table className="w-full min-w-[640px] text-left border-collapse text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500 font-semibold">
               <tr>
-                <th className="px-6 py-3">Organization</th>
-                <th className="px-6 py-3">Role Title</th>
-                <th className="px-6 py-3">Verified Offers</th>
-                <th className="px-6 py-3">Min CTC</th>
-                <th className="px-6 py-3">Avg CTC</th>
-                <th className="px-6 py-3">Max CTC</th>
+                <th scope="col" className="px-6 py-3">Organization</th>
+                <th scope="col" className="px-6 py-3">Role Title</th>
+                <th scope="col" className="px-6 py-3">Verified Offers</th>
+                <th scope="col" className="px-6 py-3">Min CTC</th>
+                <th scope="col" className="px-6 py-3">Avg CTC</th>
+                <th scope="col" className="px-6 py-3">Max CTC</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">

@@ -47,12 +47,61 @@ export type AppealStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
 export interface AuthResponse {
   userId: number;
+  publicUuid?: string;
   fullName: string;
   email: string;
   role: Role;
   accessToken: string;
   refreshToken: string;
   tokenType: string;
+}
+
+export interface UserProfileResponse {
+  userId: number;
+  publicUuid?: string;
+  fullName: string;
+  email: string;
+  role: Role;
+  active: boolean;
+  blacklisted: boolean;
+  designation?: string;
+  workEmail?: string;
+  applicationStatus?: string;
+  companyAuthorized?: boolean;
+  canSearchCandidates?: boolean;
+  canUploadOfferLetters?: boolean;
+  organizationId?: number;
+  organizationName?: string;
+  organizationDomain?: string;
+  organizationRegistrationNumber?: string;
+  organizationStatus?: string;
+  industry?: string;
+  website?: string;
+  companyPan?: string;
+  gstNumber?: string;
+  registeredAddress?: string;
+  contactNumber?: string;
+  personalEmail?: string;
+  collegeName?: string;
+  officialCollegeEmail?: string;
+  employeeId?: string;
+  coordinatorApplicationStatus?: string;
+}
+
+export interface UpdateMyProfileRequest {
+  fullName: string;
+  designation?: string;
+  workEmail?: string;
+  industry?: string;
+  website?: string;
+  companyPan?: string;
+  gstNumber?: string;
+  registeredAddress?: string;
+  contactNumber?: string;
+  personalEmail?: string;
+  collegeName?: string;
+  officialCollegeEmail?: string;
+  employeeId?: string;
 }
 
 export interface RegisterRequest {
@@ -62,6 +111,14 @@ export interface RegisterRequest {
   role: Exclude<Role, 'PLATFORM_ADMIN'>;
   organizationId?: number;
   designation?: string;
+  companyName?: string;
+  companyDomain?: string;
+  registrationNumber?: string;
+  industry?: string;
+  website?: string;
+  companyPan?: string;
+  gstNumber?: string;
+  registeredAddress?: string;
   contactNumber?: string;
   personalEmail?: string;
   collegeName?: string;
@@ -71,6 +128,7 @@ export interface RegisterRequest {
 
 export interface OrganizationResponse {
   id: number;
+  publicUuid?: string;
   name: string;
   domain: string;
   registrationNumber: string;
@@ -85,6 +143,7 @@ export interface OrganizationResponse {
 
 export interface OfferResponse {
   id: number;
+  publicUuid?: string;
   offerCode: string;
   candidateId: number;
   candidateName: string;

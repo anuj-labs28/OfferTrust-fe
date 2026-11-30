@@ -27,6 +27,8 @@ import type {
   PlacementDashboardResponse,
   RegisterRequest,
   TransparencyStatsResponse,
+  UpdateMyProfileRequest,
+  UserProfileResponse,
   VerificationAuditLogResponse,
   VerificationDocumentResponse,
   VerificationStatus,
@@ -44,6 +46,14 @@ export const authApi = {
   },
   refresh: async (refreshToken: string) => {
     const res = await apiClient.post<ApiResponse<AuthResponse>>('/api/v1/auth/refresh', { refreshToken });
+    return res.data.data;
+  },
+  getMyProfile: async () => {
+    const res = await apiClient.get<ApiResponse<UserProfileResponse>>('/api/v1/auth/me');
+    return res.data.data;
+  },
+  updateMyProfile: async (payload: UpdateMyProfileRequest) => {
+    const res = await apiClient.put<ApiResponse<UserProfileResponse>>('/api/v1/auth/me', payload);
     return res.data.data;
   },
 };

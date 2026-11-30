@@ -1,8 +1,9 @@
 import React from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { ShieldCheck, ArrowRight, LayoutDashboard, LogOut, LogIn, UserPlus } from 'lucide-react';
+import { ArrowRight, LayoutDashboard, LogOut, LogIn, UserPlus } from 'lucide-react';
 import { useAuth, getRoleHomePath } from '@/features/auth/AuthContext';
 import { ThemeToggle } from '@/shared/components/ThemeContext';
+import { OfferTrustLogo } from '@/shared/components/OfferTrustLogo';
 
 export const PublicLayout: React.FC = () => {
   const { isAuthenticated, user, logout } = useAuth();
@@ -14,33 +15,32 @@ export const PublicLayout: React.FC = () => {
   };
 
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-    `text-sm font-medium transition-colors px-3 py-1.5 rounded-lg whitespace-nowrap ${
+    `text-[15px] font-medium transition-colors px-3.5 py-2 rounded-lg whitespace-nowrap ${
       isActive
-        ? 'text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60'
-        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/70 dark:hover:bg-slate-800/70'
+        ? 'text-white bg-white/10'
+        : 'text-slate-300 hover:text-white hover:bg-white/10'
     }`;
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 transition-colors">
-      <header className="sticky top-0 z-40 glass-card border-b border-slate-200/80 dark:border-slate-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          <Link to="/" className="flex items-center gap-2.5 shrink-0">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-indigo-700 text-white flex items-center justify-center shadow-md shadow-indigo-600/20">
-              <ShieldCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">
-                Offer<span className="text-indigo-600 dark:text-indigo-400">Trust</span>
-              </span>
-            </div>
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[120] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-orange-600 focus:text-white focus:text-sm focus:font-semibold"
+      >
+        Skip to main content
+      </a>
+      <header className="fixed top-0 left-0 right-0 z-40 bg-[#0d1b42]/95 backdrop-blur-md border-b border-white/10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
+          <Link to="/" className="flex items-center shrink-0">
+            <OfferTrustLogo size="lg" />
           </Link>
 
-          <nav className="hidden md:flex items-center gap-1">
+          <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-1">
             <NavLink to="/" end className={navLinkClass}>
-              Verify Offer
+              Verify an offer
             </NavLink>
             <NavLink to="/transparency" className={navLinkClass}>
-              Transparency Dashboard
+              Transparency
             </NavLink>
             <NavLink to="/organizations" className={navLinkClass}>
               Verified Companies
@@ -51,19 +51,20 @@ export const PublicLayout: React.FC = () => {
             <ThemeToggle />
             {isAuthenticated && user ? (
               <>
-                <span className="hidden md:inline-block text-xs font-medium text-slate-600 px-2.5 py-1 rounded-lg bg-slate-100 max-w-[140px] truncate">
+                <span className="hidden md:inline-block text-xs font-medium text-slate-200 px-2.5 py-1 rounded-lg bg-white/10 max-w-[140px] truncate">
                   {user.fullName}
                 </span>
                 <Link
                   to={getRoleHomePath(user.role)}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors"
                 >
                   <LayoutDashboard className="w-4 h-4" />
                   <span className="hidden sm:inline">Dashboard</span>
                 </Link>
                 <button
+                  type="button"
                   onClick={handleLogout}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl border border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-700 dark:text-rose-300 text-xs sm:text-sm font-semibold transition-colors"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl border border-rose-400/30 bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 text-xs sm:text-sm font-semibold transition-colors"
                 >
                   <LogOut className="w-4 h-4" />
                   <span className="hidden sm:inline">Logout</span>
@@ -73,14 +74,14 @@ export const PublicLayout: React.FC = () => {
               <>
                 <Link
                   to="/login"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs sm:text-sm font-semibold text-slate-700 transition-colors"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl border border-white/20 bg-white/5 hover:bg-white/10 text-xs sm:text-sm font-semibold text-white transition-colors"
                 >
                   <LogIn className="w-4 h-4" />
                   <span>Login</span>
                 </Link>
                 <Link
                   to="/register"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors"
                 >
                   <UserPlus className="w-4 h-4" />
                   <span>Register</span>
@@ -91,7 +92,7 @@ export const PublicLayout: React.FC = () => {
           </div>
         </div>
         {/* Mobile Nav Bar */}
-        <div className="md:hidden border-t border-slate-200/70 px-4 py-2 flex items-center gap-2 overflow-x-auto bg-white/80">
+        <div className="md:hidden border-t border-white/10 px-4 py-2 flex items-center gap-2 overflow-x-auto bg-[#0b1739]">
           <NavLink to="/" end className={navLinkClass}>
             Verify Offer
           </NavLink>
@@ -104,27 +105,33 @@ export const PublicLayout: React.FC = () => {
         </div>
       </header>
 
-      <main className="flex-1">
+      <main id="main-content" tabIndex={-1} className="flex-1 pt-[120px] md:pt-20">
         <Outlet />
       </main>
 
-      <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-6 mt-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-            <span className="font-semibold text-slate-700 dark:text-slate-200">OfferTrust</span>
-            <span>— Transparent & Verified Recruitment Offer Portal</span>
+      <footer className="bg-[#0d1b42] text-slate-300 border-t border-white/10 py-10 mt-12">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-4 gap-8 text-xs">
+          <div className="md:col-span-2 space-y-2.5">
+            <OfferTrustLogo size="sm" />
+            <p className="text-slate-400 max-w-sm leading-relaxed">
+              The trusted recruitment portal for cryptographically verified offers between companies,
+              placement coordinators, and candidates.
+            </p>
           </div>
-          <div className="flex items-center gap-4">
-            <Link to="/transparency" className="hover:text-slate-800">
-              Public Benchmarks
-            </Link>
-            <Link to="/organizations" className="hover:text-slate-800">
-              Verified Directory
-            </Link>
-            <Link to="/login" className="hover:text-slate-800">
-              Portal Login
-            </Link>
+          <div className="space-y-2">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Product</p>
+            <div className="flex flex-col gap-1.5">
+              <Link to="/" className="hover:text-white transition-colors">Verify an offer</Link>
+              <Link to="/transparency" className="hover:text-white transition-colors">Public Benchmarks</Link>
+              <Link to="/organizations" className="hover:text-white transition-colors">Verified Companies</Link>
+            </div>
+          </div>
+          <div className="space-y-2">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Portal</p>
+            <div className="flex flex-col gap-1.5">
+              <Link to="/login" className="hover:text-white transition-colors">Login</Link>
+              <Link to="/register" className="hover:text-white transition-colors">Get Started</Link>
+            </div>
           </div>
         </div>
       </footer>

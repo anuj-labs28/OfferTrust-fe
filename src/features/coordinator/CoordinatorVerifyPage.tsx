@@ -100,6 +100,19 @@ export const CoordinatorVerifyPage: React.FC = () => {
                       {app.role}
                     </span>
                     <StatusBadge status={app.applicationStatus} />
+                    {app.role === 'HR' && (
+                      <span
+                        className={`text-[11px] font-semibold px-2 py-0.5 rounded-md ${
+                          app.companyAuthorized
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : 'bg-amber-50 text-amber-800'
+                        }`}
+                      >
+                        {app.companyAuthorized
+                          ? 'Company Admin Authorized'
+                          : 'Awaiting Company Admin Approval'}
+                      </span>
+                    )}
                   </div>
                   <p className="text-xs text-slate-600 mt-1">
                     {app.email} · {app.organizationName} ({app.organizationStatus}) ·{' '}
@@ -232,13 +245,26 @@ export const CoordinatorVerifyPage: React.FC = () => {
           }}
           className="space-y-4"
         >
+          {reviewUser?.role === 'HR' && !reviewUser.companyAuthorized && (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+              <strong>Step 1 Pending:</strong> Company Admin must authorize this HR member first before you can approve them.
+            </div>
+          )}
           <select
             value={status}
             onChange={(e) => setStatus(e.target.value as ApplicationStatus)}
             className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"
           >
             <option value="PENDING">PENDING</option>
-            <option value="APPROVED">APPROVED</option>
+            <option
+              value="APPROVED"
+              disabled={reviewUser?.role === 'HR' && !reviewUser.companyAuthorized}
+            >
+              APPROVED
+              {reviewUser?.role === 'HR' && !reviewUser.companyAuthorized
+                ? ' (Requires Company Admin first)'
+                : ''}
+            </option>
             <option value="RESUBMISSION_REQUIRED">RESUBMISSION_REQUIRED</option>
             <option value="REJECTED">REJECTED</option>
             <option value="SUSPENDED">SUSPENDED</option>

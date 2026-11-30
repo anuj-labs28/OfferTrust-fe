@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ShieldCheck, ArrowRight, Building2, GraduationCap, User, Eye, EyeOff } from 'lucide-react';
+import { ArrowRight, Building2, GraduationCap, User, Eye, EyeOff } from 'lucide-react';
 import { useAuth, getRoleHomePath } from './AuthContext';
 import { candidateApi, publicApi } from '@/shared/api/endpoints';
 import { useToast } from '@/shared/components/ToastContext';
 import { ThemeToggle } from '@/shared/components/ThemeContext';
+import { OfferTrustLogo } from '@/shared/components/OfferTrustLogo';
 import { extractApiError } from '@/shared/api/client';
 import type { CandidateType, RegisterRequest } from '@/shared/types/api';
 
@@ -33,7 +34,16 @@ export const RegisterPage: React.FC = () => {
   const [organizationId, setOrganizationId] = useState('');
   const [manualOrgId, setManualOrgId] = useState('');
   const [useManualOrg, setUseManualOrg] = useState(false);
+  const [joinExistingCompany, setJoinExistingCompany] = useState(false);
   const [designation, setDesignation] = useState('');
+  const [companyName, setCompanyName] = useState('');
+  const [companyDomain, setCompanyDomain] = useState('');
+  const [registrationNumber, setRegistrationNumber] = useState('');
+  const [industry, setIndustry] = useState('');
+  const [website, setWebsite] = useState('');
+  const [companyPan, setCompanyPan] = useState('');
+  const [gstNumber, setGstNumber] = useState('');
+  const [registeredAddress, setRegisteredAddress] = useState('');
 
   // PLACEMENT_COORDINATOR fields
   const [contactNumber, setContactNumber] = useState('');
@@ -48,13 +58,36 @@ export const RegisterPage: React.FC = () => {
   const { data: verifiedOrgs = [] } = useQuery({
     queryKey: ['verified-organizations'],
     queryFn: publicApi.getVerifiedOrganizations,
-    enabled: role === 'HR' || role === 'COMPANY_ADMIN',
+    enabled: role === 'HR' || (role === 'COMPANY_ADMIN' && joinExistingCompany),
   });
+
+  const missingPasswordRequirements: string[] = [];
+  if (password.length < 8) missingPasswordRequirements.push('8+ characters');
+  if (!/[A-Z]/.test(password)) missingPasswordRequirements.push('an uppercase letter');
+  if (!/[a-z]/.test(password)) missingPasswordRequirements.push('a lowercase letter');
+  if (!/\d/.test(password)) missingPasswordRequirements.push('a number');
+  if (!/[^A-Za-z0-9]/.test(password)) missingPasswordRequirements.push('a special character');
+
+  const formatRequirements = (items: string[]) => {
+    if (items.length <= 1) return items[0] ?? '';
+    if (items.length === 2) return `${items[0]} and ${items[1]}`;
+    return `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`;
+  };
+
+  const passwordRequirementMessage =
+    missingPasswordRequirements.length > 0
+      ? `Password must include ${formatRequirements(missingPasswordRequirements)}.`
+      : null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
     setErrorMsg(null);
+    if (passwordRequirementMessage) {
+      setErrorMsg(passwordRequirementMessage);
+      toast.error('Password Requirements Not Met', passwordRequirementMessage);
+      return;
+    }
+    setLoading(true);
     try {
       const payload: RegisterRequest = {
         fullName: fullName.trim(),
@@ -62,14 +95,47 @@ export const RegisterPage: React.FC = () => {
         password,
         role,
       };
-      if (role === 'HR' || role === 'COMPANY_ADMIN') {
+      if (role === 'HR' || (role === 'COMPANY_ADMIN' && joinExistingCompany)) {
         const chosenOrgId = useManualOrg ? Number(manualOrgId) : Number(organizationId);
         if (!chosenOrgId) {
-          toast.error('Organization required', 'Please select or enter a valid Organization ID.');
+          toast.error('Organization Required', 'Please select or enter a valid Organization ID.');
           setLoading(false);
           return;
         }
         payload.organizationId = chosenOrgId;
+        if (designation.trim()) payload.designation = designation.trim();
+      } else if (role === 'COMPANY_ADMIN') {
+        const cleanDomain = companyDomain
+          .trim()
+          .toLowerCase()
+          .replace(/^https?:\/\//, '')
+          .replace(/^www\./, '')
+          .replace(/\/.*$/, '');
+        const cleanPan = companyPan.trim().toUpperCase();
+        const cleanGst = gstNumber.trim().toUpperCase();
+
+        if (!companyName.trim() || !cleanDomain || !registrationNumber.trim()) {
+          const msg = 'Company name, official domain, and registration number are required.';
+          setErrorMsg(msg);
+          toast.error('Company Details Required', msg);
+          setLoading(false);
+          return;
+        }
+        if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(cleanDomain)) {
+          const msg = 'Please enter a valid company domain (e.g. acmetech.com).';
+          setErrorMsg(msg);
+          toast.error('Invalid Company Domain', msg);
+          setLoading(false);
+          return;
+        }
+        payload.companyName = companyName.trim();
+        payload.companyDomain = cleanDomain;
+        payload.registrationNumber = registrationNumber.trim().toUpperCase();
+        if (industry.trim()) payload.industry = industry.trim();
+        if (website.trim()) payload.website = website.trim();
+        if (cleanPan) payload.companyPan = cleanPan;
+        if (cleanGst) payload.gstNumber = cleanGst;
+        if (registeredAddress.trim()) payload.registeredAddress = registeredAddress.trim();
         if (designation.trim()) payload.designation = designation.trim();
       }
       if (role === 'PLACEMENT_COORDINATOR') {
@@ -82,7 +148,6 @@ export const RegisterPage: React.FC = () => {
 
       const auth = await register(payload);
 
-      // If Candidate provided profile details during registration, persist them immediately
       if (
         role === 'CANDIDATE' &&
         (phone.trim() || university.trim() || degree.trim() || graduationYear || candidateType !== 'FRESHER')
@@ -102,7 +167,14 @@ export const RegisterPage: React.FC = () => {
         }
       }
 
-      toast.success('Account created!', `Welcome to OfferTrust, ${auth.fullName}`);
+      if (role === 'COMPANY_ADMIN' && !joinExistingCompany) {
+        toast.success(
+          'Account & Company Registered',
+          'Your company is pending KYC approval by a Placement Coordinator or Platform Admin.'
+        );
+      } else {
+        toast.success('Account created!', `Welcome to OfferTrust, ${auth.fullName}`);
+      }
       navigate(getRoleHomePath(auth.role), { replace: true });
     } catch (err) {
       const msg = extractApiError(err);
@@ -114,27 +186,29 @@ export const RegisterPage: React.FC = () => {
   };
 
   return (
-    <div className="relative min-h-screen bg-gradient-to-br from-slate-50 via-indigo-50/40 to-emerald-50/30 dark:from-slate-950 dark:via-indigo-950/30 dark:to-slate-950 flex flex-col justify-center py-10 px-4 sm:px-6 lg:px-8 transition-colors">
+    <div className="relative min-h-screen bg-gradient-to-br from-slate-50 via-indigo-50/40 to-emerald-50/30 dark:from-[#09090b] dark:via-[#111113] dark:to-[#09090b] flex flex-col justify-center py-10 px-4 sm:px-6 lg:px-8 transition-colors">
       <div className="fixed top-4 right-4 z-30">
         <ThemeToggle />
       </div>
       <div className="sm:mx-auto sm:w-full sm:max-w-xl text-center">
-        <Link to="/" className="inline-flex items-center gap-2.5">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-indigo-700 text-white flex items-center justify-center shadow-md">
-            <ShieldCheck className="w-6 h-6" />
-          </div>
-          <span className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-            Offer<span className="text-indigo-600 dark:text-indigo-400">Trust</span>
-          </span>
+        <Link to="/" className="inline-flex items-center">
+          <OfferTrustLogo size="lg" darkText />
         </Link>
-        <h1 className="mt-4 text-2xl font-bold text-slate-900 dark:text-white">Create your OfferTrust account</h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Select your stakeholder role and complete your details</p>
+        <h1 className="mt-4 text-2xl font-bold text-slate-900 dark:text-white">
+          Create your OfferTrust account
+        </h1>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+          Select your stakeholder role and complete your details
+        </p>
       </div>
 
       <div className="mt-6 sm:mx-auto sm:w-full sm:max-w-xl">
         <div className="elevated-card p-7">
           {errorMsg && (
-            <div className="mb-4 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 font-medium">
+            <div
+              role="alert"
+              className="mb-4 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 font-medium"
+            >
               {errorMsg}
             </div>
           )}
@@ -158,8 +232,8 @@ export const RegisterPage: React.FC = () => {
                     onClick={() => setRole(item.value)}
                     className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-all ${
                       role === item.value
-                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
-                        : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'
+                        ? 'bg-orange-600 text-white border-orange-600 shadow-sm'
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-orange-300'
                     }`}
                   >
                     {item.label}
@@ -170,41 +244,49 @@ export const RegisterPage: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Full Name *</label>
+                <label htmlFor="reg-fullname" className="block text-xs font-semibold text-slate-600 mb-1">
+                  Full Name *
+                </label>
                 <input
+                  id="reg-fullname"
                   type="text"
                   required
                   minLength={2}
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Aarav Patel"
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Email *</label>
+                <label htmlFor="reg-email" className="block text-xs font-semibold text-slate-600 mb-1">
+                  Email *
+                </label>
                 <input
+                  id="reg-email"
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@domain.com"
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Password *</label>
+              <label htmlFor="reg-password" className="block text-xs font-semibold text-slate-600 mb-1">
+                Password *
+              </label>
               <div className="relative">
                 <input
+                  id="reg-password"
                   type={showPassword ? 'text' : 'password'}
                   required
-                  minLength={8}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Minimum 8 characters"
-                  className="w-full pl-3.5 pr-10 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                  placeholder="Min 8 chars (A-Z, a-z, 0-9, @#$)"
+                  className="w-full pl-3.5 pr-10 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
                 />
                 <button
                   type="button"
@@ -219,9 +301,9 @@ export const RegisterPage: React.FC = () => {
 
             {/* CANDIDATE Profile Details */}
             {role === 'CANDIDATE' && (
-              <div className="p-4 rounded-xl bg-sky-50/60 border border-sky-100 space-y-3">
-                <div className="flex items-center gap-2 text-xs font-semibold text-sky-900">
-                  <User className="w-4 h-4 text-sky-600" />
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                <div className="flex items-center gap-2 text-xs font-semibold text-slate-800">
+                  <User className="w-4 h-4 text-orange-600" />
                   Candidate Profile Details
                 </div>
                 <div>
@@ -236,7 +318,7 @@ export const RegisterPage: React.FC = () => {
                         onClick={() => setCandidateType(t)}
                         className={`py-1.5 rounded-xl text-xs font-semibold border ${
                           candidateType === t
-                            ? 'bg-indigo-600 text-white border-indigo-600'
+                            ? 'bg-orange-600 text-white border-orange-600'
                             : 'bg-white text-slate-700 border-slate-200'
                         }`}
                       >
@@ -295,20 +377,170 @@ export const RegisterPage: React.FC = () => {
             )}
 
             {/* HR / COMPANY_ADMIN Details */}
-            {(role === 'HR' || role === 'COMPANY_ADMIN') && (
-              <div className="p-4 rounded-xl bg-indigo-50/60 border border-indigo-100 space-y-3">
+            {role === 'COMPANY_ADMIN' && !joinExistingCompany && (
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-indigo-900">
-                    <Building2 className="w-4 h-4 text-indigo-600" />
-                    Organization Details (Required for {role.replace(/_/g, ' ')})
+                  <div className="flex items-center gap-2 text-xs font-semibold text-slate-800">
+                    <Building2 className="w-4 h-4 text-orange-600" />
+                    Register New Company (Pending KYC)
                   </div>
                   <button
                     type="button"
-                    onClick={() => setUseManualOrg((v) => !v)}
-                    className="text-[11px] font-semibold text-indigo-600 hover:underline"
+                    onClick={() => setJoinExistingCompany(true)}
+                    className="text-[11px] font-semibold text-orange-600 hover:underline"
                   >
-                    {useManualOrg ? 'Select from Verified List' : 'Enter Org ID Manually'}
+                    Join Existing Company
                   </button>
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  Your company will be created in <strong>Pending</strong> status until a Placement Coordinator or Platform Admin approves KYC.
+                </p>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="reg-company-name" className="block text-xs font-semibold text-slate-600 mb-1">
+                      Company Name *
+                    </label>
+                    <input
+                      id="reg-company-name"
+                      type="text"
+                      required
+                      value={companyName}
+                      onChange={(e) => setCompanyName(e.target.value)}
+                      placeholder="Acme Technologies Pvt Ltd"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="reg-company-domain" className="block text-xs font-semibold text-slate-600 mb-1">
+                      Official Domain *
+                    </label>
+                    <input
+                      id="reg-company-domain"
+                      type="text"
+                      required
+                      value={companyDomain}
+                      onChange={(e) => setCompanyDomain(e.target.value)}
+                      placeholder="acmetech.com"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="reg-company-cin" className="block text-xs font-semibold text-slate-600 mb-1">
+                      CIN / Registration No. *
+                    </label>
+                    <input
+                      id="reg-company-cin"
+                      type="text"
+                      required
+                      value={registrationNumber}
+                      onChange={(e) => setRegistrationNumber(e.target.value)}
+                      placeholder="U72900KA2024PTC123456"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="reg-company-industry" className="block text-xs font-semibold text-slate-600 mb-1">
+                      Industry
+                    </label>
+                    <input
+                      id="reg-company-industry"
+                      type="text"
+                      value={industry}
+                      onChange={(e) => setIndustry(e.target.value)}
+                      placeholder="Software & IT Services"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Company PAN</label>
+                    <input
+                      type="text"
+                      value={companyPan}
+                      onChange={(e) => setCompanyPan(e.target.value)}
+                      placeholder="AABCA1234B"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">GST Number</label>
+                    <input
+                      type="text"
+                      value={gstNumber}
+                      onChange={(e) => setGstNumber(e.target.value)}
+                      placeholder="29AABCA1234B1Z5"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Website</label>
+                    <input
+                      type="text"
+                      value={website}
+                      onChange={(e) => setWebsite(e.target.value)}
+                      placeholder="https://acmetech.com"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Designation</label>
+                    <input
+                      type="text"
+                      value={designation}
+                      onChange={(e) => setDesignation(e.target.value)}
+                      placeholder="Founder / Head of People"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Registered Address</label>
+                  <input
+                    type="text"
+                    value={registeredAddress}
+                    onChange={(e) => setRegisteredAddress(e.target.value)}
+                    placeholder="Bengaluru, Karnataka, India"
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm"
+                  />
+                </div>
+              </div>
+            )}
+
+            {(role === 'HR' || (role === 'COMPANY_ADMIN' && joinExistingCompany)) && (
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-slate-800">
+                    <Building2 className="w-4 h-4 text-orange-600" />
+                    Organization Details (Required for {role.replace(/_/g, ' ')})
+                  </div>
+                  <div className="flex items-center gap-3">
+                    {role === 'COMPANY_ADMIN' && (
+                      <button
+                        type="button"
+                        onClick={() => setJoinExistingCompany(false)}
+                        className="text-[11px] font-semibold text-slate-600 hover:underline"
+                      >
+                        Register New Company
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setUseManualOrg((v) => !v)}
+                      className="text-[11px] font-semibold text-orange-600 hover:underline"
+                    >
+                      {useManualOrg ? 'Select from Verified List' : 'Enter Org ID Manually'}
+                    </button>
+                  </div>
                 </div>
 
                 {useManualOrg ? (
@@ -339,7 +571,7 @@ export const RegisterPage: React.FC = () => {
                       <option value="">Choose an organization...</option>
                       {verifiedOrgs.map((org) => (
                         <option key={org.id} value={org.id}>
-                          {org.name} ({org.domain}) — ID #{org.id}
+                          {org.name} ({org.domain})
                         </option>
                       ))}
                     </select>
@@ -363,9 +595,9 @@ export const RegisterPage: React.FC = () => {
 
             {/* PLACEMENT_COORDINATOR Details */}
             {role === 'PLACEMENT_COORDINATOR' && (
-              <div className="p-4 rounded-xl bg-amber-50/60 border border-amber-100 space-y-3">
-                <div className="flex items-center gap-2 text-xs font-semibold text-amber-900">
-                  <GraduationCap className="w-4 h-4 text-amber-700" />
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                <div className="flex items-center gap-2 text-xs font-semibold text-slate-800">
+                  <GraduationCap className="w-4 h-4 text-orange-600" />
                   Campus Placement Coordinator Details
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -436,7 +668,7 @@ export const RegisterPage: React.FC = () => {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition-colors"
+              className="w-full py-2.5 px-4 rounded-xl bg-orange-600 hover:bg-orange-500 disabled:opacity-60 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition-colors"
             >
               {loading ? 'Creating account...' : 'Create Account'}
               <ArrowRight className="w-4 h-4" />
@@ -445,7 +677,7 @@ export const RegisterPage: React.FC = () => {
 
           <p className="mt-5 text-center text-xs text-slate-500">
             Already registered?{' '}
-            <Link to="/login" className="font-semibold text-indigo-600 hover:text-indigo-700">
+            <Link to="/login" className="font-semibold text-orange-600 hover:text-orange-500">
               Login here
             </Link>
           </p>
